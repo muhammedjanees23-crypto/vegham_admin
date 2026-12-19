@@ -1,8 +1,17 @@
 import 'package:flutter/material.dart';
 
-enum ShopStatus { pending, approved, rejected }
+enum ShopStatus {
+  pending,
+  approved,
+  rejected;
 
-extension ShopStatusLabel on ShopStatus {
+  static ShopStatus fromDatabase(Object? value) => switch (value) {
+        'pending' => ShopStatus.pending,
+        'approved' => ShopStatus.approved,
+        'rejected' => ShopStatus.rejected,
+        _ => throw const FormatException('Unexpected approval status'),
+      };
+
   String get label => switch (this) {
         ShopStatus.pending => 'Pending',
         ShopStatus.approved => 'Approved',
@@ -10,8 +19,8 @@ extension ShopStatusLabel on ShopStatus {
       };
 }
 
-class ShopPreview {
-  const ShopPreview({
+class DashboardShop {
+  const DashboardShop({
     required this.id,
     required this.name,
     required this.category,
@@ -19,7 +28,7 @@ class ShopPreview {
     required this.owner,
     required this.registeredOn,
     required this.status,
-    this.isActive = false,
+    required this.isActive,
     this.imageUrl,
   });
 
@@ -32,27 +41,24 @@ class ShopPreview {
   final ShopStatus status;
   final bool isActive;
   final String? imageUrl;
+}
 
-  ShopPreview copyWith({
-    String? name,
-    ShopStatus? status,
-    bool? isActive,
-  }) =>
-      ShopPreview(
-        id: id,
-        name: name ?? this.name,
-        category: category,
-        zone: zone,
-        owner: owner,
-        registeredOn: registeredOn,
-        status: status ?? this.status,
-        isActive: isActive ?? this.isActive,
-        imageUrl: imageUrl,
-      );
+class DashboardFilterOption {
+  const DashboardFilterOption(this.value, this.label);
+
+  final String value;
+  final String label;
 }
 
 class ShopCategoryCount {
-  const ShopCategoryCount(this.name, this.count, this.color);
+  const ShopCategoryCount({
+    required this.id,
+    required this.name,
+    required this.count,
+    required this.color,
+  });
+
+  final String id;
   final String name;
   final int count;
   final Color color;
@@ -66,7 +72,7 @@ class DashboardData {
     required this.rejectedShops,
     required this.totalProducts,
     required this.categories,
-    required this.recentShops,
+    required this.zones,
   });
 
   final int totalShops;
@@ -75,5 +81,18 @@ class DashboardData {
   final int rejectedShops;
   final int totalProducts;
   final List<ShopCategoryCount> categories;
-  final List<ShopPreview> recentShops;
+  final List<DashboardFilterOption> zones;
+
+  int get categorizedShopCount =>
+      categories.fold(0, (sum, category) => sum + category.count);
+}
+
+class DashboardShopPage {
+  const DashboardShopPage({
+    required this.shops,
+    required this.hasMore,
+  });
+
+  final List<DashboardShop> shops;
+  final bool hasMore;
 }

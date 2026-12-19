@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:get/get.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/dashboard_data.dart';
 import '../repositories/dashboard_repository.dart';
@@ -9,106 +12,181 @@ class DashboardViewModel extends GetxController {
   DashboardViewModel(this._repository);
 
   final DashboardRepository _repository;
-  late final DashboardData data;
-  final shops = <ShopPreview>[].obs;
+
+  final data = Rxn<DashboardData>();
+  final shops = <DashboardShop>[].obs;
   final section = DashboardSection.overview.obs;
 
+  final isLoading = false.obs;
+  final errorMessage = ''.obs;
+  final isRowsLoading = false.obs;
+  final rowsError = ''.obs;
+  final lastUpdated = Rxn<DateTime>();
+
   final search = ''.obs;
-  final categoryDraft = 'All Categories'.obs;
-  final zoneDraft = 'All Zones'.obs;
-  final statusDraft = 'All Status'.obs;
-  final categoryFilter = 'All Categories'.obs;
-  final zoneFilter = 'All Zones'.obs;
-  final statusFilter = 'All Status'.obs;
+  final categoryDraft = ''.obs;
+  final zoneDraft = ''.obs;
+  final statusDraft = ''.obs;
+  final categoryFilter = ''.obs;
+  final zoneFilter = ''.obs;
+  final statusFilter = ''.obs;
+  final page = 0.obs;
+  final hasMore = false.obs;
+
+  Timer? _searchDebounce;
+  int _rowRequestId = 0;
+  bool _disposed = false;
 
   @override
   void onInit() {
     super.onInit();
-    data = _repository.getPreview();
-    shops.assignAll(data.recentShops);
+    unawaited(refreshDashboard());
   }
 
-  List<String> get categories =>
-      ['All Categories', ...data.categories.map((category) => category.name)];
-  List<String> get zones => [
-        'All Zones',
-        ...List.generate(6, (index) => 'Zone ${index + 1}'),
-      ];
-  List<String> get statuses => [
-        'All Status',
-        ...ShopStatus.values.map((status) => status.label),
+  List<DashboardFilterOption> get categories => [
+        const DashboardFilterOption('', 'All Categories'),
+        for (final category in data.value?.categories ?? const <ShopCategoryCount>[])
+          DashboardFilterOption(category.id, category.name),
       ];
 
-  int get pendingCount =>
-      data.pendingShops +
-      shops.where((shop) => shop.status == ShopStatus.pending).length -
-      data.recentShops.where((shop) => shop.status == ShopStatus.pending).length;
+  List<DashboardFilterOption> get zones => [
+        const DashboardFilterOption('', 'All Zones'),
+        ...?data.value?.zones,
+      ];
 
-  int get activeCount =>
-      data.activeShops +
-      shops.where((shop) => shop.isActive).length -
-      data.recentShops.where((shop) => shop.isActive).length;
+  List<DashboardFilterOption> get statuses => [
+        const DashboardFilterOption('', 'All Status'),
+        for (final status in ShopStatus.values)
+          DashboardFilterOption(status.name, status.label),
+      ];
 
-  int get rejectedCount =>
-      data.rejectedShops +
-      shops.where((shop) => shop.status == ShopStatus.rejected).length -
-      data.recentShops.where((shop) => shop.status == ShopStatus.rejected).length;
+  int get pageSize => section.value == DashboardSection.overview ? 5 : 20;
 
-  List<ShopPreview> get visibleShops {
-    final value = search.value.trim().toLowerCase();
-    final category = categoryFilter.value;
-    final zone = zoneFilter.value;
-    final status = statusFilter.value;
-    final pendingOnly = section.value == DashboardSection.approvals;
+  Future<void> refreshDashboard() async {
+    if (_disposed || isLoading.value) return;
+    _searchDebounce?.cancel();
+    _rowRequestId++;
+    isLoading.value = true;
+    errorMessage.value = '';
 
-    return shops.where((shop) {
-      final matchesSearch = value.isEmpty ||
-          '${shop.name} ${shop.owner} ${shop.category} ${shop.zone} ${shop.status.label}'
-              .toLowerCase()
-              .contains(value);
-      return matchesSearch &&
-          (!pendingOnly || shop.status == ShopStatus.pending) &&
-          (category == 'All Categories' || shop.category == category) &&
-          (zone == 'All Zones' || shop.zone == zone) &&
-          (status == 'All Status' || shop.status.label == status);
-    }).toList(growable: false);
+    try {
+      final result = await _repository.fetchDashboard();
+      if (_disposed) return;
+
+      data.value = result;
+      lastUpdated.value = DateTime.now();
+      _normalizeFilters();
+      page.value = 0;
+      await loadShops();
+    } catch (error) {
+      if (!_disposed) {
+        errorMessage.value = _message(error, 'Could not load dashboard statistics.');
+      }
+    } finally {
+      if (!_disposed) isLoading.value = false;
+    }
   }
 
-  void setSearch(String value) => search.value = value;
+  void _normalizeFilters() {
+    final categoryValues = categories.map((option) => option.value).toSet();
+    final zoneValues = zones.map((option) => option.value).toSet();
+    if (!categoryValues.contains(categoryDraft.value)) categoryDraft.value = '';
+    if (!categoryValues.contains(categoryFilter.value)) categoryFilter.value = '';
+    if (!zoneValues.contains(zoneDraft.value)) zoneDraft.value = '';
+    if (!zoneValues.contains(zoneFilter.value)) zoneFilter.value = '';
+  }
+
+  void setSearch(String value) {
+    search.value = value;
+    page.value = 0;
+    _searchDebounce?.cancel();
+    _rowRequestId++; // Ignore an older response while the user is typing.
+    if (data.value == null) return;
+    isRowsLoading.value = true;
+    _searchDebounce = Timer(
+      const Duration(milliseconds: 350),
+      () => unawaited(loadShops()),
+    );
+  }
 
   void applyFilters() {
     categoryFilter.value = categoryDraft.value;
     zoneFilter.value = zoneDraft.value;
     statusFilter.value = statusDraft.value;
+    if (section.value == DashboardSection.approvals) {
+      statusDraft.value = ShopStatus.pending.name;
+      statusFilter.value = ShopStatus.pending.name;
+    }
+    page.value = 0;
+    unawaited(loadShops());
   }
 
   void navigate(DashboardSection value) {
     section.value = value;
-    if (value == DashboardSection.approvals) {
-      statusDraft.value = 'Pending';
-      statusFilter.value = 'Pending';
-    } else {
-      statusDraft.value = 'All Status';
-      statusFilter.value = 'All Status';
+    page.value = 0;
+    final status = value == DashboardSection.approvals ? ShopStatus.pending.name : '';
+    statusDraft.value = status;
+    statusFilter.value = status;
+    unawaited(loadShops());
+  }
+
+  void nextPage() {
+    if (!hasMore.value || isRowsLoading.value) return;
+    page.value++;
+    unawaited(loadShops());
+  }
+
+  void previousPage() {
+    if (page.value == 0 || isRowsLoading.value) return;
+    page.value--;
+    unawaited(loadShops());
+  }
+
+  Future<void> loadShops() async {
+    final snapshot = data.value;
+    if (_disposed || snapshot == null) return;
+    _searchDebounce?.cancel();
+    final requestId = ++_rowRequestId;
+    isRowsLoading.value = true;
+    rowsError.value = '';
+    try {
+      final result = await _repository.fetchShops(
+        dashboard: snapshot,
+        categoryId: categoryFilter.value,
+        zoneId: zoneFilter.value,
+        status: section.value == DashboardSection.approvals
+            ? ShopStatus.pending.name
+            : statusFilter.value,
+        search: search.value,
+        page: page.value,
+        pageSize: pageSize,
+      );
+      if (_disposed || requestId != _rowRequestId) return;
+      shops.assignAll(result.shops);
+      hasMore.value = result.hasMore;
+    } catch (error) {
+      if (_disposed || requestId != _rowRequestId) return;
+      shops.clear();
+      hasMore.value = false;
+      rowsError.value = _message(error, 'Could not load the shop list.');
+    } finally {
+      if (!_disposed && requestId == _rowRequestId) isRowsLoading.value = false;
     }
   }
 
-  // Local display-only changes; never write to Supabase in Step 8.
-  void updateStatus(String id, ShopStatus status) {
-    final index = shops.indexWhere((shop) => shop.id == id);
-    if (index < 0) return;
-    shops[index] = shops[index].copyWith(status: status, isActive: false);
+  String _message(Object error, String prefix) {
+    if (error is PostgrestException) {
+      final code = error.code;
+      return code == null ? '$prefix Please retry.' : '$prefix Database error: $code.';
+    }
+    return '$prefix Check your connection and retry.';
   }
 
-  void setActive(String id, bool active) {
-    final index = shops.indexWhere((shop) => shop.id == id);
-    if (index < 0 || shops[index].status != ShopStatus.approved) return;
-    shops[index] = shops[index].copyWith(isActive: active);
-  }
-
-  void renameShop(String id, String name) {
-    final index = shops.indexWhere((shop) => shop.id == id);
-    if (index < 0 || name.trim().isEmpty) return;
-    shops[index] = shops[index].copyWith(name: name.trim());
+  @override
+  void onClose() {
+    _disposed = true;
+    _searchDebounce?.cancel();
+    _rowRequestId++;
+    super.onClose();
   }
 }

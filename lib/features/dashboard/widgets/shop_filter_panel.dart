@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 
 import '../../../app/layouts/widgets/admin_visuals.dart';
 import '../viewmodels/dashboard_viewmodel.dart';
+import '../models/dashboard_data.dart';
 import 'dashboard_panel.dart';
 
 class ShopFilterPanel extends GetView<DashboardViewModel> {
@@ -31,7 +32,8 @@ class ShopFilterPanel extends GetView<DashboardViewModel> {
                 _field(context, 'Delivery Zone', controller.zones,
                     controller.zoneDraft.value, (value) => controller.zoneDraft.value = value),
                 _field(context, 'Status', controller.statuses,
-                    controller.statusDraft.value, (value) => controller.statusDraft.value = value),
+                    controller.statusDraft.value, (value) => controller.statusDraft.value = value,
+                    enabled: controller.section.value != DashboardSection.approvals),
               ];
               final button = ElevatedButton.icon(
                 onPressed: () {
@@ -104,10 +106,11 @@ class ShopFilterPanel extends GetView<DashboardViewModel> {
   Widget _field(
     BuildContext context,
     String label,
-    List<String> values,
+    List<DashboardFilterOption> values,
     String value,
-    ValueChanged<String> onChanged,
-  ) =>
+    ValueChanged<String> onChanged, {
+    bool enabled = true,
+  }) =>
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -127,12 +130,12 @@ class ShopFilterPanel extends GetView<DashboardViewModel> {
                 value: value,
                 icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 19),
                 items: values.map((item) => DropdownMenuItem(
-                  value: item,
-                  child: Text(item, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+                  value: item.value,
+                  child: Text(item.label, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
                 )).toList(),
-                onChanged: (item) {
+                onChanged: enabled ? (item) {
                   if (item != null) onChanged(item);
-                },
+                } : null,
               ),
             ),
           ),

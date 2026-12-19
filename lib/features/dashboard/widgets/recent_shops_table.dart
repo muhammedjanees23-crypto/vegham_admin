@@ -43,15 +43,46 @@ class RecentShopsTable extends GetView<DashboardViewModel> {
           ),
           const SizedBox(height: 10),
           Obx(() {
-            final rows = controller.visibleShops;
-            if (rows.isEmpty) {
+            final rows = controller.shops.toList(growable: false);
+            final loading = controller.isRowsLoading.value;
+            final error = controller.rowsError.value;
+            final page = controller.page.value;
+            final hasMore = controller.hasMore.value;
+            final pageSize = controller.pageSize;
+            if (loading) {
               return const Padding(
-                padding: EdgeInsets.all(28),
-                child: Center(child: Text('No preview shops match these filters.')),
+                padding: EdgeInsets.symmetric(vertical: 34),
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
+            if (error.isNotEmpty) {
+              return Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  children: [
+                    Text(error, textAlign: TextAlign.center),
+                    const SizedBox(height: 12),
+                    OutlinedButton(onPressed: controller.loadShops, child: const Text('Retry')),
+                  ],
+                ),
+              );
+            }
+            if (rows.isEmpty) {
+              return Column(
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.all(28),
+                    child: Center(child: Text('No shops match these filters.')),
+                  ),
+                  if (page > 0)
+                    TextButton(onPressed: controller.previousPage, child: const Text('Previous page')),
+                ],
               );
             }
 
-            return LayoutBuilder(
+            return Column(
+              children: [
+                LayoutBuilder(
               builder: (context, constraints) => SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: SizedBox(
@@ -83,11 +114,35 @@ class RecentShopsTable extends GetView<DashboardViewModel> {
                         ],
                       ),
                       for (var index = 0; index < rows.length; index++)
-                        _row(context, index, rows[index]),
+                        _row(context, page * pageSize + index, rows[index]),
                     ],
                   ),
                 ),
               ),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  alignment: WrapAlignment.end,
+                  children: [
+                    Text(
+                      'Showing ${page * pageSize + 1}–${page * pageSize + rows.length}',
+                      style: const TextStyle(fontSize: 12, color: AdminVisuals.muted),
+                    ),
+                    IconButton(
+                      tooltip: 'Previous page',
+                      onPressed: page > 0 ? controller.previousPage : null,
+                      icon: const Icon(Icons.chevron_left),
+                    ),
+                    IconButton(
+                      tooltip: 'Next page',
+                      onPressed: hasMore ? controller.nextPage : null,
+                      icon: const Icon(Icons.chevron_right),
+                    ),
+                  ],
+                ),
+              ],
             );
           }),
         ],
@@ -95,7 +150,7 @@ class RecentShopsTable extends GetView<DashboardViewModel> {
     );
   }
 
-  TableRow _row(BuildContext context, int index, ShopPreview shop) {
+  TableRow _row(BuildContext context, int index, DashboardShop shop) {
     return TableRow(
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: AdminVisuals.border, width: .6)),
@@ -141,7 +196,7 @@ class RecentShopsTable extends GetView<DashboardViewModel> {
   Widget _cell(Widget child, {double vertical = 8}) =>
       Padding(padding: EdgeInsets.symmetric(horizontal: 8, vertical: vertical), child: child);
 
-  Widget _thumbnail(ShopPreview shop) {
+  Widget _thumbnail(DashboardShop shop) {
     final placeholder = ColoredBox(
       color: _categoryBackground(shop.category),
       child: Icon(_categoryIcon(shop.category), size: 19, color: _categoryColor(shop.category)),
@@ -162,38 +217,38 @@ class RecentShopsTable extends GetView<DashboardViewModel> {
     );
   }
 
-  Widget _actions(BuildContext context, ShopPreview shop) => Row(
+  Widget _actions(BuildContext context, DashboardShop shop) => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (shop.status == ShopStatus.pending) ...[
             _action(
-              label: 'Approve preview shop',
+              label: 'Approve shop — Step 10',
               icon: Icons.check,
               color: Colors.white,
               background: AdminVisuals.green,
-              onTap: () => _confirmStatus(context, shop, ShopStatus.approved),
+              onTap: null,
             ),
             const SizedBox(width: 5),
             _action(
-              label: 'Reject preview shop',
+              label: 'Reject shop — Step 10',
               icon: Icons.close,
               color: const Color(0xFFB92635),
               background: const Color(0xFFFFF4F4),
               border: const Color(0xFFE8A2A9),
-              onTap: () => _confirmStatus(context, shop, ShopStatus.rejected),
+              onTap: null,
             ),
           ] else ...[
             _action(
-              label: 'Edit preview shop',
+              label: 'Edit shop — Step 10',
               icon: Icons.edit_outlined,
               color: AdminVisuals.ink,
               background: const Color(0xFFEEF1F0),
-              onTap: () => _edit(context, shop),
+              onTap: null,
             ),
             if (shop.status == ShopStatus.approved) ...[
               const SizedBox(width: 3),
               Tooltip(
-                message: shop.isActive ? 'Deactivate preview shop' : 'Activate preview shop',
+                message: shop.isActive ? 'Active — editing enabled in Step 10' : 'Inactive — editing enabled in Step 10',
                 child: SizedBox(
                   width: 33,
                   height: 28,
@@ -203,7 +258,7 @@ class RecentShopsTable extends GetView<DashboardViewModel> {
                       value: shop.isActive,
                       activeThumbColor: Colors.white,
                       activeTrackColor: AdminVisuals.green,
-                      onChanged: (value) => controller.setActive(shop.id, value),
+                      onChanged: null,
                     ),
                   ),
                 ),
@@ -212,7 +267,7 @@ class RecentShopsTable extends GetView<DashboardViewModel> {
           ],
           const SizedBox(width: 5),
           _action(
-            label: 'View preview shop details',
+            label: 'View shop details',
             icon: Icons.visibility_outlined,
             color: AdminVisuals.ink,
             background: const Color(0xFFEEF1F0),
@@ -226,13 +281,13 @@ class RecentShopsTable extends GetView<DashboardViewModel> {
     required IconData icon,
     required Color color,
     required Color background,
-    required VoidCallback onTap,
+    required VoidCallback? onTap,
     Color? border,
   }) =>
       Tooltip(
         message: label,
         child: Material(
-          color: background,
+          color: onTap == null ? background.withValues(alpha: .45) : background,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(7),
             side: border == null ? BorderSide.none : BorderSide(color: border),
@@ -240,64 +295,12 @@ class RecentShopsTable extends GetView<DashboardViewModel> {
           child: InkWell(
             borderRadius: BorderRadius.circular(7),
             onTap: onTap,
-            child: SizedBox(width: 31, height: 30, child: Icon(icon, size: 17, color: color)),
+            child: SizedBox(width: 31, height: 30, child: Icon(icon, size: 17, color: onTap == null ? color.withValues(alpha: .45) : color)),
           ),
         ),
       );
 
-  Future<void> _confirmStatus(BuildContext context, ShopPreview shop, ShopStatus status) async {
-    final action = status == ShopStatus.approved ? 'Approve' : 'Reject';
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('$action ${shop.name}?'),
-        content: const Text('This updates only the local UI preview. No Supabase record will be changed.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(action),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true && Get.isRegistered<DashboardViewModel>()) {
-      controller.updateStatus(shop.id, status);
-    }
-  }
-
-  Future<void> _edit(BuildContext context, ShopPreview shop) async {
-    var name = shop.name;
-    final result = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Edit preview shop'),
-        content: TextFormField(
-          initialValue: name,
-          onChanged: (value) => name = value,
-          decoration: const InputDecoration(labelText: 'Shop name'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(dialogContext, name.trim()),
-            child: const Text('Save preview'),
-          ),
-        ],
-      ),
-    );
-    if (result != null && Get.isRegistered<DashboardViewModel>()) {
-      controller.renameShop(shop.id, result);
-    }
-  }
-
-  void _view(BuildContext context, ShopPreview shop) {
+  void _view(BuildContext context, DashboardShop shop) {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -314,7 +317,9 @@ class RecentShopsTable extends GetView<DashboardViewModel> {
             const SizedBox(height: 8),
             Text('Status: ${shop.status.label}'),
             const SizedBox(height: 12),
-            const Text('Preview record — not connected to Supabase.', style: TextStyle(color: AdminVisuals.muted)),
+            Text('Active: ${shop.isActive ? 'Yes' : 'No'}'),
+            const SizedBox(height: 8),
+            Text('Registered: ${shop.registeredOn}'),
           ],
         ),
         actions: [

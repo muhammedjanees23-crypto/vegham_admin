@@ -11,8 +11,6 @@ class DashboardStatCard extends StatelessWidget {
     required this.watermark,
     required this.background,
     required this.foreground,
-    required this.trend,
-    this.negative = false,
   });
 
   final String label;
@@ -21,93 +19,71 @@ class DashboardStatCard extends StatelessWidget {
   final IconData watermark;
   final Color background;
   final Color foreground;
-  final String trend;
-  final bool negative;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(15),
-      child: ColoredBox(
-        color: background,
-        child: SizedBox(
-          height: 174,
-          child: Stack(
-            children: [
-              Positioned(
-                bottom: 18,
-                right: 14,
-                child: Icon(watermark, size: 65, color: foreground.withValues(alpha: .13)),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(icon, color: foreground, size: 34),
-                    const SizedBox(height: 8),
-                    Text(
-                      label,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.bodyMedium?.copyWith(
-                        color: AdminVisuals.ink,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 180;
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(15),
+          child: ColoredBox(
+            color: background,
+            child: SizedBox(
+              height: compact ? 144 : 166,
+              child: Stack(
+                children: [
+                  if (!compact)
+                    Positioned(
+                      bottom: 17,
+                      right: 14,
+                      child: Icon(
+                        watermark,
+                        size: 65,
+                        color: foreground.withValues(alpha: .13),
                       ),
                     ),
-                    const SizedBox(height: 5),
-                    Text(
-                      value,
-                      style: text.headlineLarge?.copyWith(
-                        fontSize: 31,
-                        height: 1.05,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -.7,
-                      ),
-                    ),
-                    const Spacer(),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Tooltip(
-                        message: 'Reference-image trend (preview only)',
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: negative
-                                ? const Color(0xFFFFDBDF)
-                                : const Color(0xFFDDF8BE),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                negative ? Icons.arrow_downward : Icons.arrow_upward,
-                                size: 13,
-                                color: negative ? const Color(0xFFB42330) : AdminVisuals.green,
-                              ),
-                              Text(
-                                trend,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: negative ? const Color(0xFFB42330) : AdminVisuals.green,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
+                  Padding(
+                    padding: EdgeInsets.all(compact ? 11 : 18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(icon, color: foreground, size: compact ? 26 : 34),
+                        const SizedBox(height: 8),
+                        Text(
+                          label,
+                          maxLines: compact ? 3 : 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodyMedium?.copyWith(
+                            color: AdminVisuals.ink,
+                            fontSize: compact ? 12 : 14,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                      ),
+                        const Spacer(),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            value,
+                            style: text.headlineLarge?.copyWith(
+                              fontSize: compact ? 25 : 31,
+                              height: 1.05,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -.7,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
