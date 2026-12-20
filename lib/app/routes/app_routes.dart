@@ -3,15 +3,15 @@ class AppRoutes {
 
   static const String splash = '/';
   static const String login = '/login';
-
   static const String dashboard = '/dashboard';
 
-  // Shop management
   static const String shops = '/shops';
   static const String addShop = '/shops/add';
   static const String editShop = '/shops/:id/edit';
   static const String shopDetails = '/shops/:id';
 
-  // Product listing
+  static const String products = '/products';
   static const String shopProducts = '/shops/:id/products';
+
+  static String productsForShop(String id) => '/shops/${Uri.encodeComponent(id)}/products';
 }

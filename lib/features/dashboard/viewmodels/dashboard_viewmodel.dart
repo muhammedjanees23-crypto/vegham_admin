@@ -3,15 +3,19 @@ import 'dart:async';
 import 'package:get/get.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/services/admin_realtime_refresh.dart';
 import '../models/dashboard_data.dart';
 import '../repositories/dashboard_repository.dart';
 
 enum DashboardSection { overview, shops, approvals }
 
 class DashboardViewModel extends GetxController {
-  DashboardViewModel(this._repository);
+  DashboardViewModel(this._repository, this._client);
 
   final DashboardRepository _repository;
+  final SupabaseClient _client;
+  final live = AdminRealtimeStatus.connecting.obs;
+  AdminRealtimeRefresh? _realtime;
 
   final data = Rxn<DashboardData>();
   final shops = <DashboardShop>[].obs;
@@ -41,6 +45,17 @@ class DashboardViewModel extends GetxController {
   void onInit() {
     super.onInit();
     unawaited(refreshDashboard());
+    _realtime = AdminRealtimeRefresh(
+      client: _client,
+      name: 'dashboard',
+      tables: const ['shops', 'products'],
+      canRefresh: () => !isLoading.value && !isRowsLoading.value &&
+          !(_searchDebounce?.isActive ?? false),
+      onRefresh: () => refreshDashboard(preservePage: true),
+      onStatus: (status) {
+        if (!_disposed) live.value = status;
+      },
+    )..start();
   }
 
   List<DashboardFilterOption> get categories => [
@@ -62,7 +77,7 @@ class DashboardViewModel extends GetxController {
 
   int get pageSize => section.value == DashboardSection.overview ? 5 : 20;
 
-  Future<void> refreshDashboard() async {
+  Future<void> refreshDashboard({bool preservePage = false}) async {
     if (_disposed || isLoading.value) return;
     _searchDebounce?.cancel();
     _rowRequestId++;
@@ -76,11 +91,12 @@ class DashboardViewModel extends GetxController {
       data.value = result;
       lastUpdated.value = DateTime.now();
       _normalizeFilters();
-      page.value = 0;
+      if (!preservePage) page.value = 0;
       await loadShops();
     } catch (error) {
       if (!_disposed) {
         errorMessage.value = _message(error, 'Could not load dashboard statistics.');
+        isRowsLoading.value = false;
       }
     } finally {
       if (!_disposed) isLoading.value = false;
@@ -187,6 +203,8 @@ class DashboardViewModel extends GetxController {
     _disposed = true;
     _searchDebounce?.cancel();
     _rowRequestId++;
+    final realtime = _realtime;
+    if (realtime != null) unawaited(realtime.close());
     super.onClose();
   }
 }

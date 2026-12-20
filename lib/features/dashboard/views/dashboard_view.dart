@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../app/layouts/admin_layout.dart';
+import '../../../app/routes/app_routes.dart';
 import '../../../app/layouts/widgets/admin_sidebar.dart';
 import '../../../app/layouts/widgets/admin_visuals.dart';
+import '../../../core/services/admin_realtime_refresh.dart';
 import '../../auth/viewmodels/auth_viewmodel.dart';
 import '../models/dashboard_data.dart';
 import '../viewmodels/dashboard_viewmodel.dart';
@@ -58,15 +60,13 @@ class _DashboardViewState extends State<DashboardView> {
         }
         break;
       case AdminDestination.shops:
-        dashboard.navigate(DashboardSection.shops);
-        _scrollToTable();
+        Get.offNamed(AppRoutes.shops);
         break;
       case AdminDestination.approvals:
-        dashboard.navigate(DashboardSection.approvals);
-        _scrollToTable();
+        Get.offNamed(AppRoutes.shops, parameters: {'status': 'pending'});
         break;
       case AdminDestination.products:
-        _showUpcoming('Product listing', 'Shop-specific product listing is added in Step 11.');
+        Get.offNamed(AppRoutes.products);
         break;
       case AdminDestination.settings:
         _showUpcoming('Settings', 'Profile and logout are available in the administrator menu.');
@@ -100,6 +100,7 @@ class _DashboardViewState extends State<DashboardView> {
       final snapshot = dashboard.data.value;
       final error = dashboard.errorMessage.value;
       final loading = dashboard.isLoading.value;
+      final live = dashboard.live.value;
       final updated = dashboard.lastUpdated.value;
       final email = auth.admin.value?.email ?? '';
       final title = switch (selected) {
@@ -132,7 +133,7 @@ class _DashboardViewState extends State<DashboardView> {
           ),
         );
       } else {
-        body = _content(snapshot, section, loading, updated);
+        body = _content(snapshot, section, loading, updated, live);
       }
       return AdminLayout(
         title: title,
@@ -153,6 +154,7 @@ class _DashboardViewState extends State<DashboardView> {
     DashboardSection section,
     bool loading,
     DateTime? updated,
+    AdminRealtimeStatus live,
   ) {
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -175,8 +177,8 @@ class _DashboardViewState extends State<DashboardView> {
                     children: [
                       Expanded(
                         child: Text(
-                          updated == null ? 'Dashboard statistics' :
-                              'Last updated: ${TimeOfDay.fromDateTime(updated).format(context)}',
+                          updated == null ? adminRealtimeLabel(live) :
+                              '${adminRealtimeLabel(live)} · Updated ${TimeOfDay.fromDateTime(updated).format(context)}',
                           style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                 color: AdminVisuals.muted,
                               ),

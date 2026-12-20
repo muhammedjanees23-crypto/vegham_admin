@@ -13,6 +13,7 @@ class AdminHeader extends StatelessWidget {
     required this.onApprovals,
     required this.onLogout,
     this.onOpenMenu,
+    this.searchHint = 'Search shops...',
   });
 
   final String title;
@@ -23,6 +24,7 @@ class AdminHeader extends StatelessWidget {
   final VoidCallback onApprovals;
   final VoidCallback onLogout;
   final VoidCallback? onOpenMenu;
+  final String searchHint;
 
   @override
   Widget build(BuildContext context) {
@@ -161,7 +163,7 @@ class AdminHeader extends StatelessWidget {
             onChanged: onSearch,
             decoration: InputDecoration(
               isDense: true,
-              hintText: 'Search shops...',
+              hintText: searchHint,
               prefixIcon: const Icon(Icons.search, size: 22),
               filled: true,
               fillColor: AdminVisuals.page,

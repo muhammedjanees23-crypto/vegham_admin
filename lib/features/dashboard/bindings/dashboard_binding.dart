@@ -11,7 +11,7 @@ class DashboardBinding extends Bindings {
       () => DashboardRepository(Get.find<SupabaseClient>()),
     );
     Get.lazyPut<DashboardViewModel>(
-      () => DashboardViewModel(Get.find<DashboardRepository>()),
+      () => DashboardViewModel(Get.find<DashboardRepository>(), Get.find<SupabaseClient>()),
     );
   }
 }

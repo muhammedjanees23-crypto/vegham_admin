@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:vegham_admin/core/theme/app_colors.dart';
 
 import 'admin_visuals.dart';
 
@@ -48,7 +49,10 @@ class AdminSidebar extends StatelessWidget {
               ),
             SafeArea(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 22),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 22,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -58,22 +62,48 @@ class AdminSidebar extends StatelessWidget {
                       child: ListView(
                         padding: EdgeInsets.zero,
                         children: [
-                          _item(context, AdminDestination.dashboard, Icons.home_outlined, 'Dashboard'),
-                          _item(context, AdminDestination.shops, Icons.storefront_outlined, 'Shops'),
-                          _item(context, AdminDestination.products, Icons.inventory_2_outlined, 'Products'),
-                          _item(context, AdminDestination.approvals, Icons.assignment_turned_in_outlined, 'Approvals',
-                              badge: pendingCount),
-                          _item(context, AdminDestination.settings, Icons.settings_outlined, 'Settings'),
+                          _item(
+                            context,
+                            AdminDestination.dashboard,
+                            Icons.home_outlined,
+                            'Dashboard',
+                          ),
+                          _item(
+                            context,
+                            AdminDestination.shops,
+                            Icons.storefront_outlined,
+                            'Shops',
+                          ),
+                          _item(
+                            context,
+                            AdminDestination.products,
+                            Icons.inventory_2_outlined,
+                            'Products',
+                          ),
+                          _item(
+                            context,
+                            AdminDestination.approvals,
+                            Icons.assignment_turned_in_outlined,
+                            'Approvals',
+                            badge: pendingCount,
+                          ),
+                          _item(
+                            context,
+                            AdminDestination.settings,
+                            Icons.settings_outlined,
+                            'Settings',
+                          ),
                         ],
                       ),
                     ),
-                    _tile(
-                      context,
-                      icon: Icons.logout_rounded,
-                      label: 'Logout',
-                      active: false,
-                      onTap: onLogout,
-                    ),
+                    // _tile(
+                    //   context,
+                    //   icon: Icons.logout_rounded,
+                    //   label: 'Logout',
+                    //   active: true,
+                    //   islogOut: true,
+                    //   onTap: onLogout,
+                    // ),
                   ],
                 ),
               ),
@@ -90,15 +120,14 @@ class AdminSidebar extends StatelessWidget {
     IconData icon,
     String label, {
     int? badge,
-  }) =>
-      _tile(
-        context,
-        icon: icon,
-        label: label,
-        active: selected == destination,
-        badge: badge,
-        onTap: () => onSelect(destination),
-      );
+  }) => _tile(
+    context,
+    icon: icon,
+    label: label,
+    active: selected == destination,
+    badge: badge,
+    onTap: () => onSelect(destination),
+  );
 
   Widget _tile(
     BuildContext context, {
@@ -107,6 +136,7 @@ class AdminSidebar extends StatelessWidget {
     required bool active,
     required VoidCallback onTap,
     int? badge,
+    bool? islogOut,
   }) {
     final foreground = active ? AdminVisuals.sidebarDark : Colors.white;
     return Padding(
@@ -114,7 +144,11 @@ class AdminSidebar extends StatelessWidget {
       child: Tooltip(
         message: collapsed ? label : '',
         child: Material(
-          color: active ? AdminVisuals.lime : Colors.transparent,
+          color: islogOut == null
+              ? active
+                    ? AdminVisuals.lime
+                    : Colors.transparent
+              : AppColors.surface.withValues(alpha: 0.3),
           borderRadius: BorderRadius.circular(12),
           child: InkWell(
             borderRadius: BorderRadius.circular(12),
@@ -135,15 +169,21 @@ class AdminSidebar extends StatelessWidget {
                         child: Text(
                           label,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                            color: foreground,
-                            fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                          ),
+                          style: Theme.of(context).textTheme.bodyLarge
+                              ?.copyWith(
+                                color: foreground,
+                                fontWeight: active
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
                         ),
                       ),
                       if (badge != null)
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 5,
+                          ),
                           decoration: BoxDecoration(
                             color: active ? Colors.white : AdminVisuals.lime,
                             borderRadius: BorderRadius.circular(20),
@@ -176,7 +216,9 @@ class _Brand extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
-      mainAxisAlignment: collapsed ? MainAxisAlignment.center : MainAxisAlignment.start,
+      mainAxisAlignment: collapsed
+          ? MainAxisAlignment.center
+          : MainAxisAlignment.start,
       children: [
         const SizedBox(
           width: 54,
@@ -189,12 +231,12 @@ class _Brand extends StatelessWidget {
             child: Text(
               'VEGHAM\nDELIVERY',
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 22,
-                    height: 1.03,
-                    letterSpacing: .35,
-                  ),
+                color: Colors.white,
+                fontWeight: FontWeight.w800,
+                fontSize: 22,
+                height: 1.03,
+                letterSpacing: .35,
+              ),
             ),
           ),
         ],

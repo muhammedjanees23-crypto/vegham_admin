@@ -18,6 +18,7 @@ class AdminLayout extends StatelessWidget {
     required this.onSearch,
     required this.onLogout,
     required this.body,
+    this.searchHint = 'Search shops...',
   });
 
   final String title;
@@ -29,6 +30,7 @@ class AdminLayout extends StatelessWidget {
   final ValueChanged<String> onSearch;
   final VoidCallback onLogout;
   final Widget body;
+  final String searchHint;
 
   @override
   Widget build(BuildContext context) {
@@ -86,6 +88,7 @@ class AdminLayout extends StatelessWidget {
                           email: email,
                           pendingCount: pendingCount,
                           onSearch: onSearch,
+                          searchHint: searchHint,
                           onApprovals: () => onDestination(AdminDestination.approvals),
                           onLogout: onLogout,
                           onOpenMenu: mobile ? () => Scaffold.of(context).openDrawer() : null,

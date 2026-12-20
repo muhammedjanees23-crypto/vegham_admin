@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../app/layouts/widgets/admin_visuals.dart';
+import '../../../app/routes/app_routes.dart';
 import '../models/dashboard_data.dart';
 import '../viewmodels/dashboard_viewmodel.dart';
 import 'dashboard_panel.dart';
@@ -222,33 +223,33 @@ class RecentShopsTable extends GetView<DashboardViewModel> {
         children: [
           if (shop.status == ShopStatus.pending) ...[
             _action(
-              label: 'Approve shop — Step 10',
+              label: 'Approve shop',
               icon: Icons.check,
               color: Colors.white,
               background: AdminVisuals.green,
-              onTap: null,
+              onTap: () => _manage(shop, 'approve'),
             ),
             const SizedBox(width: 5),
             _action(
-              label: 'Reject shop — Step 10',
+              label: 'Reject shop',
               icon: Icons.close,
               color: const Color(0xFFB92635),
               background: const Color(0xFFFFF4F4),
               border: const Color(0xFFE8A2A9),
-              onTap: null,
+              onTap: () => _manage(shop, 'reject'),
             ),
           ] else ...[
             _action(
-              label: 'Edit shop — Step 10',
+              label: 'Edit shop',
               icon: Icons.edit_outlined,
               color: AdminVisuals.ink,
               background: const Color(0xFFEEF1F0),
-              onTap: null,
+              onTap: () => _manage(shop, 'edit'),
             ),
             if (shop.status == ShopStatus.approved) ...[
               const SizedBox(width: 3),
               Tooltip(
-                message: shop.isActive ? 'Active — editing enabled in Step 10' : 'Inactive — editing enabled in Step 10',
+                message: shop.isActive ? 'Deactivate shop' : 'Activate shop',
                 child: SizedBox(
                   width: 33,
                   height: 28,
@@ -258,7 +259,7 @@ class RecentShopsTable extends GetView<DashboardViewModel> {
                       value: shop.isActive,
                       activeThumbColor: Colors.white,
                       activeTrackColor: AdminVisuals.green,
-                      onChanged: null,
+                      onChanged: (active) => _manage(shop, active ? 'activate' : 'deactivate'),
                     ),
                   ),
                 ),
@@ -271,7 +272,7 @@ class RecentShopsTable extends GetView<DashboardViewModel> {
             icon: Icons.visibility_outlined,
             color: AdminVisuals.ink,
             background: const Color(0xFFEEF1F0),
-            onTap: () => _view(context, shop),
+            onTap: () => _manage(shop, 'view'),
           ),
         ],
       );
@@ -300,35 +301,10 @@ class RecentShopsTable extends GetView<DashboardViewModel> {
         ),
       );
 
-  void _view(BuildContext context, DashboardShop shop) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(shop.name),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Category: ${shop.category}'),
-            const SizedBox(height: 8),
-            Text('Delivery zone: ${shop.zone}'),
-            const SizedBox(height: 8),
-            Text('Owner: ${shop.owner}'),
-            const SizedBox(height: 8),
-            Text('Status: ${shop.status.label}'),
-            const SizedBox(height: 12),
-            Text('Active: ${shop.isActive ? 'Yes' : 'No'}'),
-            const SizedBox(height: 8),
-            Text('Registered: ${shop.registeredOn}'),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
+  void _manage(DashboardShop shop, String action) {
+    Get.offNamed(
+      AppRoutes.shops,
+      parameters: {'shopId': shop.id, 'action': action},
     );
   }
 
